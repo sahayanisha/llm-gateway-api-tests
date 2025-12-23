@@ -1,0 +1,124 @@
+{
+	"info": {
+		"_postman_id": "f994d152-2eb0-4e5f-b231-d40a0213f534",
+		"name": "GenAI_API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "42876998"
+	},
+	"item": [
+		{
+			"name": "llama 3.1",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"const jsonData = pm.response.json()\r",
+							"const message = jsonData.choices[0].message.content.trim()\r",
+							"const message_lower = message.toLowerCase()\r",
+							"\r",
+							"pm.test(\"Status code is 200\",function(){\r",
+							"    pm.response.to.have.status(200)\r",
+							"})\r",
+							"\r",
+							"pm.test(\"Content-type is JSON\",function(){\r",
+							"    pm.response.to.have.header(\"Content-Type\")\r",
+							"    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\")\r",
+							"})\r",
+							"\r",
+							"pm.test(\"Response time under SLA\",function(){\r",
+							"    const latencyThreshold = Number(pm.environment.get(\"latency_threshold_ms\"))\r",
+							"    pm.expect(pm.response.responseTime).to.be.below(latencyThreshold)\r",
+							"})\r",
+							"\r",
+							"pm.test(\"Response field validation\",function(){\r",
+							"    pm.expect(jsonData).to.have.property(\"id\")\r",
+							"    pm.expect(jsonData).to.have.property(\"object\")\r",
+							"    pm.expect(jsonData).to.have.property(\"created\")\r",
+							"    pm.expect(jsonData).to.have.property(\"model\")\r",
+							"    pm.expect(jsonData).to.have.property(\"choices\")\r",
+							"})\r",
+							"\r",
+							"pm.test(\"Correct model is used\",function(){\r",
+							"    pm.expect(jsonData.model).to.eql(pm.environment.get(\"model_name\"))\r",
+							"\r",
+							"})\r",
+							"\r",
+							"\r",
+							"\r",
+							"pm.test(\"Response conatins atleast one assistant message with content\",function(){\r",
+							"    c0 = jsonData.choices[0]\r",
+							"    pm.expect(jsonData.choices.length).to.be.above(0)\r",
+							"    pm.expect(c0).to.have.property(\"message\")\r",
+							"    pm.expect(c0.message).to.have.property(\"role\")\r",
+							"    pm.expect(c0.message.role).to.eql(\"assistant\")\r",
+							"    pm.expect(c0.message.content).to.be.a(\"string\")\r",
+							"    pm.expect(c0.message.content.trim().length).to.be.above(20)\r",
+							"    \r",
+							"})\r",
+							"\r",
+							"/* Response content validation - Non-empty,\"i don't know\",repeated junk text,content-matching keywords */\r",
+							"\r",
+							"pm.test(\"Verify assistant response contain meaningful content\",()=>{\r",
+							"    pm.expect(message.length).to.be.within(30,1200)\r",
+							"    //regex to check for refusal word\r",
+							"    pm.expect(message).to.not.match(/\\b(i\\s+don'?t\\s+know|not\\s+sure|unsure|no\\s+idea|cannot\\s+determine)\\b/i)\r",
+							"})\r",
+							"\r",
+							"pm.test(\"Verify assistant response include relevant keyword\",()=>{\r",
+							"    const keyword = [\"money\",\"investment\",\"income\",\"expense\",\"financial\"]\r",
+							"    const hasAny = keyword.some(k=>message_lower.includes(k))\r",
+							"    pm.expect(hasAny,\"No relevant keyword found\").to.be.true\r",
+							"})\r",
+							"\r",
+							"pm.test(\"Verify assistant response include repeated word pattern\",()=>{\r",
+							"    // regex to check for repeated word pattern\r",
+							"    const repeatedWordPattern = /\\b(\\w+)\\b(?:\\s+\\1\\b){5,}/i\r",
+							"    pm.expect(message_lower).to.not.match(repeatedWordPattern)\r",
+							"})"
+						],
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{api_key}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"model\": \"{{model_name}}\",\r\n  \"messages\": [\r\n    { \"role\": \"system\", \"content\": \"You are a fast, simple AI assistant. Keep answer short and clear\" },\r\n    {\r\n        \"role\":\"user\",\r\n        \"content\":\"{{prompt}}\"\r\n    }\r\n],\r\n\"temperature\":0.5,\r\n\"top_p\":0.95,\r\n\"presence_penalty\":0.1,\r\n\"frequency_penalty\":0.1,\r\n\"max_tokens\":{{max_tokens}},\r\n\"stream\":false,\r\n\"response_format\":{\r\n    \"type\":\"text\"\r\n}\r\n\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{base_url}}{{endpoint}}",
+					"host": [
+						"{{base_url}}{{endpoint}}"
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}
